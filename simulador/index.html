@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador Chiller NJ2</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Panel de planta: columna de gráficos con eje de tiempo común y consola fija de ajuste. */
+:root {
+  --bg:#eef2f5; --panel:#fbfcfd; --line:#d5dde4; --grid:#e4e9ee; --fg:#14212b; --muted:#566673;
+  --accent:#0c6a89; --accent-soft:#d9ebf1; --band:rgba(12,106,137,.12); --event:rgba(86,102,115,.13);
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --ghost:#94a2ae;
+  --good:#17785a; --warn:#99640b; --crit:#bd3430;
+  --sans:"IBM Plex Sans",system-ui,sans-serif; --mono:var(--sans);
+}
+:root { color-scheme:light; }
+* { box-sizing:border-box; }
+body { font-variant-numeric:tabular-nums; background:var(--bg); color:var(--fg); font:15px/1.45 var(--sans); }
+.wrap { max-width:1360px; margin:0 auto; padding-block:22px 40px;
+  padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:grid; gap:16px; }
+header { display:flex; flex-wrap:wrap; gap:6px 24px; align-items:baseline; justify-content:space-between; }
+h1 { font-size:26px; font-weight:600; margin:0; letter-spacing:-.01em; text-wrap:balance; }
+header p { margin:0; color:var(--muted); font-size:14px; }
+h2 { font-size:15px; font-weight:600; margin:0; }
+.kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); border:1px solid var(--line); background:var(--panel); border-radius:6px; }
+.kpi { padding:12px 16px; border-left:1px solid var(--line); min-width:0; }
+.kpi:first-child { border-left:0; }
+.kpi label { display:block; color:var(--muted); font-size:12.5px; }
+.kpi b { display:block; font:500 22px/1.25 var(--mono); font-variant-numeric:tabular-nums; }
+.kpi small { color:var(--muted); font-size:12.5px; }
+.pill { display:inline-flex; align-items:center; gap:6px; font-weight:600; font-size:15px; margin-top:3px; }
+.pill.good { color:var(--good); } .pill.warn { color:var(--warn); } .pill.crit { color:var(--crit); } .pill.idle { color:var(--muted); }
+.layout { display:grid; grid-template-columns:minmax(0,1fr) 370px; gap:16px; align-items:start; }
+.charts { display:grid; gap:12px; min-width:0; }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px 14px; min-width:0; }
+.chead { display:flex; flex-wrap:wrap; gap:4px 16px; justify-content:space-between; align-items:baseline; }
+.legend { display:flex; flex-wrap:wrap; gap:3px 12px; color:var(--muted); font-size:12.5px; }
+.legend i { display:inline-block; width:15px; height:3px; border-radius:2px; vertical-align:middle; margin-right:5px; }
+.legend i.bar { height:10px; }
+.plot { position:relative; touch-action:pan-y; margin-top:6px; }
+.plot svg { display:block; width:100%; }
+.axis { font:11.5px var(--mono); fill:var(--muted); }
+.ylab { font:12px var(--sans); fill:var(--muted); }
+.evlab { font:11.5px var(--sans); fill:var(--muted); }
+.tip { position:absolute; top:4px; background:var(--panel); border:1px solid var(--line); border-radius:4px; padding:6px 9px; font:12px/1.45 var(--mono); pointer-events:none; white-space:nowrap; z-index:3; }
+.console { position:sticky; top:calc(env(safe-area-inset-top,0px) + 12px); max-height:calc(100vh - 24px); overflow-y:auto; display:grid; gap:14px; align-content:start; }
+.section { display:grid; gap:10px; }
+.section + .section { border-top:1px solid var(--line); padding-top:13px; }
+.gain { display:grid; grid-template-columns:30px minmax(0,1fr) 88px; gap:9px; align-items:center; }
+.gain label { font:500 14px var(--mono); }
+.gain small { grid-column:2 / 4; color:var(--muted); font-size:12.5px; margin-top:-8px; }
+input[type=range] { width:100%; accent-color:var(--accent); margin:0; }
+input[type=number], select { width:100%; padding:5px 6px; font:13px var(--mono); color:var(--fg); background:var(--bg); border:1px solid var(--line); border-radius:4px; min-width:0; }
+button { font:500 13px var(--sans); color:var(--fg); background:var(--bg); border:1px solid var(--line); border-radius:4px; padding:6px 10px; cursor:pointer; }
+button:hover { border-color:var(--accent); }
+button.primary { background:var(--accent); border-color:var(--accent); color:var(--panel); }
+:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+.row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.pert { display:grid; gap:7px; padding-top:9px; border-top:1px dashed var(--line); }
+.pert:first-of-type { border-top:0; padding-top:0; }
+.pert header { display:flex; justify-content:space-between; gap:8px; align-items:baseline; flex-wrap:nowrap; }
+.pert strong { font-weight:600; font-size:14px; }
+.tag { color:var(--muted); font-size:12px; white-space:nowrap; }
+.fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) auto; gap:6px; align-items:end; }
+.fields label { color:var(--muted); font-size:12px; display:grid; gap:2px; min-width:0; }
+.list { display:grid; gap:4px; }
+.ev { display:flex; justify-content:space-between; gap:8px; align-items:center; font-size:13px; }
+.ev button { padding:2px 7px; font-size:12px; }
+.note { color:var(--muted); font-size:12.5px; margin:0; }
+details summary { cursor:pointer; font-weight:600; font-size:14px; }
+.adv { display:grid; gap:8px; margin-top:9px; }
+.adv label { display:grid; grid-template-columns:minmax(0,1fr) 88px; gap:9px; align-items:center; font-size:13px; }
+.tablewrap { overflow-x:auto; margin-top:8px; }
+table { border-collapse:collapse; width:100%; font-size:13.5px; }
+th, td { text-align:right; padding:6px 10px; border-bottom:1px solid var(--grid); white-space:nowrap; font-variant-numeric:tabular-nums; }
+th { color:var(--muted); font-weight:500; font-size:12.5px; }
+th:first-child, td:first-child { text-align:left; }
+@media (max-width:980px) { .layout { grid-template-columns:minmax(0,1fr); } .console { position:static; max-height:none; } .kpi { border-left:0; border-top:1px solid var(--line); } .kpi:first-child { border-top:0; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Simulador del chiller NJ2</h1>
+      <p>Trane RTAA-300 · lazo de temperatura del agua helada · referencia de 45 °F (7,2 °C)</p>
+    </div>
+    <div class="row">
+      <button id="play" class="primary">Reproducir</button>
+      <select id="speed" aria-label="Velocidad de reproducción" style="width:auto">
+        <option value="1">Tiempo real</option><option value="10">× 10</option><option value="60" selected>× 60</option>
+      </select>
+      <button id="stop" hidden>Cortar acá</button>
+    </div>
+  </header>
+
+  <section class="kpis" aria-label="Resumen">
+    <div class="kpi"><label id="klabT">Temperatura final</label><b id="kT"></b><small id="kTf"></small></div>
+    <div class="kpi"><label>Error en estado estable</label><b id="kE"></b><small id="kEc"></small></div>
+    <div class="kpi"><label>Desvío máximo</label><b id="kD"></b><small id="kDt"></small></div>
+    <div class="kpi"><label>Fuera de la banda de ±1 °F</label><b id="kF"></b><small>tiempo acumulado</small></div>
+    <div class="kpi"><label>Estado del lazo</label><span id="kS" class="pill"></span><br><small id="kSn"></small></div>
+  </section>
+
+  <div class="layout">
+    <main class="charts">
+      <section class="card"><div class="chead"><h2>Estado del sistema: temperatura de salida θ(t), en °C</h2><div class="legend" id="lg0"></div></div><div class="plot" id="c0"></div></section>
+      <section class="card"><div class="chead"><h2>Señal de error e(t), en V</h2><div class="legend" id="lg1"></div></div><div class="plot" id="c1"></div></section>
+      <section class="card"><div class="chead"><h2>Acción del controlador, en %</h2><div class="legend" id="lg2"></div></div><div class="plot" id="c2"></div></section>
+      <section class="card"><div class="chead"><h2>Potencia de enfriamiento, en kW</h2><div class="legend" id="lg3"></div></div><div class="plot" id="c3"></div></section>
+      <section class="card">
+        <h2>Efecto de cada perturbación</h2>
+        <div class="tablewrap"><table>
+          <thead><tr><th>Perturbación</th><th>Inicio (min)</th><th>Duración (s)</th><th>Desvío máximo (°C)</th><th>Fuera de banda (s)</th><th>Error al finalizar (V)</th></tr></thead>
+          <tbody id="tb"></tbody>
+        </table></div>
+      </section>
+    </main>
+
+    <aside class="card console" aria-label="Controles">
+      <div class="section">
+        <h2>Ganancias del controlador PID</h2>
+        <div class="gain"><label for="kp">Kp</label><input type="range" id="kp" min="0" max="8000" step="50"><input type="number" id="kpn" min="0" max="8000" step="50" aria-label="Kp"><small>%/V</small></div>
+        <div class="gain"><label for="ki">Ki</label><input type="range" id="ki" min="0" max="300" step="1"><input type="number" id="kin" min="0" max="300" step="1" aria-label="Ki"><small>%/(V·s)</small></div>
+        <div class="gain"><label for="kd">Kd</label><input type="range" id="kd" min="0" max="80000" step="500"><input type="number" id="kdn" min="0" max="80000" step="500" aria-label="Kd"><small>%·s/V</small></div>
+        <div class="row">
+          <button data-p="1500,40,15000">Sintonía inicial</button>
+          <button data-p="8000,40,15000">Kp excesivo</button>
+          <button data-p="1500,200,15000">Ki excesivo</button>
+          <button data-p="1500,40,0">Sin derivativa</button>
+          <button data-p="1500,0,0">Solo P</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>Invocar perturbaciones</h2>
+        <p class="note" id="invnote">Definí inicio, duración y magnitud. Podés invocar la misma perturbación varias veces.</p>
+        <div id="perts"></div>
+      </div>
+
+      <div class="section">
+        <div class="row" style="justify-content:space-between"><h2>Perturbaciones activas</h2><button id="clear">Quitar todas</button></div>
+        <div class="list" id="list"></div>
+      </div>
+
+      <div class="section">
+        <details>
+          <summary>Parámetros supuestos del modelo</summary>
+          <div class="adv">
+            <label for="base">Carga base (%)<input type="number" id="base" min="20" max="95" step="1"></label>
+            <label for="taua">Constante del actuador, τa (s)<input type="number" id="taua" min="1" max="120" step="1"></label>
+            <label for="taus">Constante del sensor, τs (s)<input type="number" id="taus" min="1" max="60" step="1"></label>
+          </div>
+          <p class="note" style="margin-top:8px">Estos valores y las ganancias iniciales no están publicados por Trane. La capacidad, el agua del evaporador y la curva del NTC salen de sus manuales.</p>
+        </details>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+/*ENGINE_START*/
+const TON_KW = 3.51685, Q_NOM = 300 * TON_KW, Q_COMP = 100 * TON_KW;
+const MASA = 135 * 3.78541, CP = 4.186, SALTO = 10 / 1.8, CAUDAL = Q_NOM / (CP * SALTO);
+const TAU_P = MASA / CAUDAL, K_P = 1 / (CAUDAL * CP), U_MIN = 10, U_MAX = 100;
+const TABLA_V = [3.120,3.086,3.047,3.018,2.983,2.949,2.910,2.876,2.842,2.808,2.773,2.739,2.705,2.671,2.637,2.603,2.568,2.534,2.505,2.471,2.437,2.402,2.368,2.334,2.305,2.271,2.236,2.207,2.173,2.144,2.109,2.080,2.046,2.017,1.987,1.958,1.924,1.895,1.865,1.836,1.807,1.777,1.753,1.724,1.694,1.670,1.641,1.616,1.587,1.563];
+const TABLA_C = TABLA_V.map((_, i) => (30 + i - 32) / 1.8);
+const THETA_R = (45 - 32) / 1.8, BANDA_C = 1 / 1.8;
+function ntcV(c) {
+  if (c <= TABLA_C[0]) return TABLA_V[0];
+  const last = TABLA_C.length - 1;
+  if (c >= TABLA_C[last]) return TABLA_V[last];
+  const f = (c - TABLA_C[0]) * 1.8, i = Math.min(Math.floor(f), last - 1);
+  return TABLA_V[i] + (TABLA_V[i + 1] - TABLA_V[i]) * (c - TABLA_C[i]) / (TABLA_C[i + 1] - TABLA_C[i]);
+}
+const REF_V = ntcV(THETA_R);
+const BANDA_V = (ntcV(THETA_R - BANDA_C) - ntcV(THETA_R + BANDA_C)) / 2;
+
+function simular(c) {
+  const dt = 0.2, ts = 1, n = Math.round(c.tFin / dt) + 1, pasos = Math.round(ts / dt);
+  const q0 = c.base / 100 * Q_NOM, thetaE = THETA_R + K_P * q0;
+  let theta = THETA_R, thetaS = THETA_R, q = q0, integ = c.base, ePrev = 0, u = c.base, p = 0, d = 0, e = 0;
+  const m = Math.floor((n - 1) / pasos) + 1;
+  const r = { t: new Float64Array(m), theta: new Float64Array(m), e: new Float64Array(m), u: new Float64Array(m), p: new Float64Array(m), i: new Float64Array(m), d: new Float64Array(m), q: new Float64Array(m), qn: new Float64Array(m), fo: new Float64Array(m) };
+  let j = 0, fo = 0;
+  for (let k = 0; k < n; k++) {
+    const t = k * dt;
+    if (k % pasos === 0) {
+      const f = ntcV(thetaS);
+      e = REF_V - f;
+      p = c.kp * e;
+      d = k > 0 ? c.kd * (e - ePrev) / ts : 0;
+      ePrev = e;
+      const nuevoI = integ + c.ki * e * ts;
+      const sinLim = p + nuevoI + d;
+      u = Math.min(U_MAX, Math.max(U_MIN, sinLim));
+      if (!((sinLim > U_MAX && e > 0) || (sinLim < U_MIN && e < 0))) integ = nuevoI;
+    }
+    let dA = 0, dB = 0;
+    for (const ev of c.eventos) {
+      if (t < ev.inicio || t >= ev.inicio + ev.duracion) continue;
+      if (ev.tipo === 'pico') dB += ev.magnitud;
+      else if (ev.tipo === 'calor') dA -= ev.magnitud / 100 * Q_NOM;
+      else if (ev.tipo === 'compresor') dA -= ev.magnitud * Q_COMP;
+      else if (ev.tipo === 'tension') dA += q * ev.magnitud / 100;
+    }
+    const qEf = Math.max(0, q + dA), qNeta = qEf - dB;
+    if (k % pasos === 0) {
+      r.t[j] = t; r.theta[j] = theta; r.e[j] = e; r.u[j] = u; r.p[j] = p; r.i[j] = integ; r.d[j] = d; r.q[j] = q; r.qn[j] = qNeta; r.fo[j] = fo; j++;
+    }
+    if (Math.abs(theta - THETA_R) > BANDA_C) fo += dt;
+    const qCmd = u / 100 * Q_NOM;
+    q += dt * (qCmd - q) / c.tauA;
+    theta += dt * (thetaE - K_P * qNeta - theta) / TAU_P;
+    thetaS += dt * (theta - thetaS) / c.tauS;
+  }
+  return r;
+}
+/*ENGINE_END*/
+
+const $ = id => document.getElementById(id);
+const fmt = (v, d = 2) => v.toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const sg = (v, d = 2) => (v > 0 ? '+' : v < 0 ? '−' : '') + fmt(Math.abs(v), d);
+let T_FIN = 2700;
+const INICIAL = { kp: 1500, ki: 40, kd: 15000 };
+const estado = { kp: 1500, ki: 40, kd: 15000, base: 60, tauA: 30, tauS: 10, eventos: [
+  { tipo: 'pico', inicio: 300, duracion: 240, magnitud: 150 },
+  { tipo: 'calor', inicio: 900, duracion: 300, magnitud: 15 },
+  { tipo: 'compresor', inicio: 1500, duracion: 300, magnitud: 1 },
+  { tipo: 'tension', inicio: 2100, duracion: 120, magnitud: -10 },
+] };
+const TIPOS = {
+  pico: { nombre: 'Pico de carga', corto: 'Pico', tag: 'Externa · punto B', unidad: 'kW extra', min: 10, max: 500, step: 10, def: 150, ini: 5, dur: 240 },
+  calor: { nombre: 'Calor exterior', corto: 'Calor', tag: 'Externa · punto A', unidad: '% capacidad', min: 1, max: 50, step: 1, def: 15, ini: 15, dur: 300 },
+  compresor: { nombre: 'Detención de compresor', corto: 'Compresor', tag: 'Interna · punto A', unidad: 'compresores', min: 1, max: 2, step: 1, def: 1, ini: 25, dur: 300 },
+  tension: { nombre: 'Variación de tensión', corto: 'Tensión', tag: 'Interna · punto A', unidad: '% tensión', min: -15, max: 15, step: 1, def: -10, ini: 35, dur: 120 },
+};
+const magTxt = ev => ev.tipo === 'pico' ? `+${fmt(ev.magnitud, 0)} kW` : ev.tipo === 'calor' ? `−${fmt(ev.magnitud, 0)} % capacidad` : ev.tipo === 'compresor' ? `${ev.magnitud} compresor${ev.magnitud > 1 ? 'es' : ''}` : `${sg(ev.magnitud, 0)} % tensión`;
+
+let res, ghost, ahora = null, hover = null, ultimo = 0, jugando = false;
+
+function cfg(g) { return { kp: g.kp, ki: g.ki, kd: g.kd, base: estado.base, tauA: estado.tauA, tauS: estado.tauS, eventos: estado.eventos, tFin: T_FIN }; }
+function recalcular() {
+  res = simular(cfg(estado));
+  const igual = estado.kp === INICIAL.kp && estado.ki === INICIAL.ki && estado.kd === INICIAL.kd;
+  ghost = igual ? null : simular(cfg(INICIAL));
+  dibujar();
+}
+function extent(arrs) { let a = Infinity, b = -Infinity; for (const x of arrs) for (const v of x) { if (v < a) a = v; if (v > b) b = v; } return [a, b]; }
+function ticks(a, b, n) {
+  const raw = (b - a) / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), r = raw / mag;
+  const step = (r < 1.5 ? 1 : r < 3 ? 2 : r < 7 ? 5 : 10) * mag, out = [];
+  for (let v = Math.ceil(a / step) * step; v <= b + step * 1e-6; v += step) out.push(Math.abs(v) < step * 1e-6 ? 0 : v);
+  return { out, dec: Math.max(0, -Math.floor(Math.log10(step))) };
+}
+const CHARTS = [
+  { id: 'c0', h: 240, ey: 'Temperatura (°C)', top: true, unit: '°C', dec: 2,
+    dominio: () => { const [a, b] = extent([res.theta]); const lo = Math.min(a, THETA_R - BANDA_C * 1.4), hi = Math.max(b, THETA_R + BANDA_C * 1.4), p = (hi - lo) * .08; return [lo - p, hi + p]; },
+    banda: [THETA_R - BANDA_C, THETA_R + BANDA_C], ref: THETA_R,
+    series: () => [...(ghost ? [{ n: 'Sintonía inicial', d: ghost.theta, c: '--ghost', w: 1.5 }] : []), { n: 'θ(t)', d: res.theta, c: '--s1', w: 2 }],
+    legend: () => [...(ghost ? [['--ghost', 'Sintonía inicial']] : []), ['--s1', 'Salida θ(t)'], ['--muted', 'Referencia'], ['band', 'Banda ±1 °F']] },
+  { id: 'c1', h: 190, ey: 'Error (V)', unit: 'V', dec: 4,
+    dominio: () => { const [a, b] = extent([res.e]); const m = Math.max(Math.abs(a), Math.abs(b), BANDA_V * 1.4) * 1.12; return [-m, m]; },
+    banda: [-BANDA_V, BANDA_V], ref: 0,
+    series: () => [...(ghost ? [{ n: 'Sintonía inicial', d: ghost.e, c: '--ghost', w: 1.5 }] : []), { n: 'e(t)', d: res.e, c: '--s1', w: 2 }],
+    legend: () => [...(ghost ? [['--ghost', 'Sintonía inicial']] : []), ['--s1', 'Error e(t)'], ['band', `Banda ±${fmt(BANDA_V, 3)} V`]] },
+  { id: 'c2', h: 220, ey: 'Controlador (%)', unit: '%', dec: 1,
+    dominio: () => { const [a, b] = extent([res.u, res.p, res.i, res.d]); return [Math.max(-200, Math.min(a, 0)) - 5, Math.min(300, Math.max(b, 100)) + 5]; },
+    series: () => [{ n: 'Proporcional', d: res.p, c: '--s2', w: 1.4 }, { n: 'Integral', d: res.i, c: '--s3', w: 1.4 }, { n: 'Derivativa', d: res.d, c: '--s4', w: 1.4 }, { n: 'u(t)', d: res.u, c: '--s1', w: 2 }],
+    legend: () => [['--s1', 'Salida u(t)'], ['--s2', 'Proporcional'], ['--s3', 'Integral'], ['--s4', 'Derivativa']] },
+  { id: 'c3', h: 200, ey: 'Potencia (kW)', xlab: true, unit: 'kW', dec: 0,
+    dominio: () => { const [a, b] = extent([res.q, res.qn]); return [Math.min(0, a) - 20, Math.max(b, Q_NOM) * 1.05]; },
+    series: () => [{ n: 'Neto', d: res.qn, c: '--s2', w: 1.4 }, { n: 'Q(t)', d: res.q, c: '--s1', w: 2 }],
+    legend: () => [['--s1', 'Actuador Q(t)'], ['--s2', 'Enfriamiento neto al proceso']] },
+];
+const PX = { l: 66, r: 14, b: 30 };
+function geom(ch, W) { const t = ch.top ? 20 : 8, b = ch.xlab ? 44 : PX.b; return { t, b, iw: W - PX.l - PX.r, ih: ch.h - t - b }; }
+
+function dibujar() {
+  const fin = ahora === null ? res.t.length - 1 : Math.min(res.t.length - 1, Math.round(ahora));
+  CHARTS.forEach(ch => {
+    const host = $(ch.id), W = Math.max(280, host.clientWidth), H = ch.h, g = geom(ch, W);
+    const [y0, y1] = ch.dominio();
+    const sx = t => PX.l + t / T_FIN * g.iw, sy = v => g.t + (y1 - v) / (y1 - y0) * g.ih;
+    let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${ch.ey} en función del tiempo"><defs><clipPath id="cl${ch.id}"><rect x="${PX.l}" y="${g.t}" width="${g.iw}" height="${g.ih}"/></clipPath></defs>`;
+    const yt = ticks(y0, y1, ch.h < 200 ? 4 : 5);
+    yt.out.forEach(v => { s += `<line x1="${PX.l}" x2="${W - PX.r}" y1="${sy(v)}" y2="${sy(v)}" style="stroke:var(--grid)"/><text class="axis" x="${PX.l - 7}" y="${sy(v) + 4}" text-anchor="end">${fmt(v, Math.min(yt.dec, 3))}</text>`; });
+    const xt = ticks(0, T_FIN / 60, W < 560 ? 5 : 9);
+    for (const m of xt.out) { const x = sx(m * 60); s += `<line x1="${x}" x2="${x}" y1="${g.t}" y2="${g.t + g.ih}" style="stroke:var(--grid)"/><text class="axis" x="${x}" y="${g.t + g.ih + 16}" text-anchor="middle">${fmt(m, xt.dec)}</text>`; }
+    if (ch.xlab) s += `<text class="ylab" x="${PX.l + g.iw / 2}" y="${H - 6}" text-anchor="middle">Tiempo (min)</text>`;
+    s += `<text class="ylab" transform="translate(13 ${g.t + g.ih / 2}) rotate(-90)" text-anchor="middle">${ch.ey}</text>`;
+    estado.eventos.forEach(ev => {
+      if (ev.inicio >= T_FIN) return;
+      const x0 = sx(ev.inicio), x1 = sx(Math.min(T_FIN, ev.inicio + ev.duracion));
+      s += `<rect x="${x0}" y="${g.t}" width="${Math.max(1, x1 - x0)}" height="${g.ih}" style="fill:var(--event)"/>`;
+      if (ch.top && x1 - x0 > 8 * TIPOS[ev.tipo].corto.length * .78) s += `<text class="evlab" x="${(x0 + x1) / 2}" y="${g.t - 6}" text-anchor="middle">${TIPOS[ev.tipo].corto}</text>`;
+    });
+    if (ch.banda) s += `<rect x="${PX.l}" y="${sy(ch.banda[1])}" width="${g.iw}" height="${sy(ch.banda[0]) - sy(ch.banda[1])}" style="fill:var(--band)"/>`;
+    if (ch.ref !== undefined) s += `<line x1="${PX.l}" x2="${W - PX.r}" y1="${sy(ch.ref)}" y2="${sy(ch.ref)}" stroke-dasharray="5 4" style="stroke:var(--muted)"/>`;
+    s += `<g clip-path="url(#cl${ch.id})">`;
+    ch.series().forEach(se => {
+      let p = ''; const hasta = se.c === '--ghost' ? se.d.length - 1 : fin;
+      const B = Math.max(1, Math.floor((hasta + 1) / (g.iw * 1.5)));
+      if (B < 3) { for (let i = 0; i <= hasta; i++) p += (i ? 'L' : 'M') + sx(i).toFixed(1) + ' ' + sy(se.d[i]).toFixed(1); }
+      else for (let i = 0; i <= hasta; i += B) {
+        let a = i, b = i; const f = Math.min(hasta, i + B - 1);
+        for (let k = i; k <= f; k++) { if (se.d[k] < se.d[a]) a = k; if (se.d[k] > se.d[b]) b = k; }
+        for (const k of a < b ? [a, b] : a > b ? [b, a] : [a]) p += (p ? 'L' : 'M') + sx(k).toFixed(1) + ' ' + sy(se.d[k]).toFixed(1);
+      }
+      s += `<path d="${p}" fill="none" stroke-linejoin="round" stroke-width="${se.w}" style="stroke:var(${se.c})"/>`;
+    });
+    s += `</g>`;
+    if (ahora !== null) s += `<line x1="${sx(fin)}" x2="${sx(fin)}" y1="${g.t}" y2="${g.t + g.ih}" style="stroke:var(--accent)"/>`;
+    s += `<line class="cross" y1="${g.t}" y2="${g.t + g.ih}" style="stroke:var(--fg);display:none"/></svg><div class="tip" hidden></div>`;
+    host.innerHTML = s;
+    $(ch.id.replace('c', 'lg')).innerHTML = ch.legend().map(([c, n]) => `<span><i class="${c === 'band' ? 'bar' : ''}" style="background:${c === 'band' ? 'var(--band)' : `var(${c})`}"></i>${n}</span>`).join('');
+  });
+  resumen(fin);
+  actualizarHover();
+}
+
+function resumen(fin) {
+  let dmax = 0, tm = 0;
+  for (let i = 0; i <= fin; i++) { const d = res.theta[i] - THETA_R; if (Math.abs(d) > Math.abs(dmax)) { dmax = d; tm = i; } }
+  const fuera = res.fo[fin];
+  const th = res.theta[fin], f = th * 1.8 + 32, e = res.e[fin];
+  $('klabT').textContent = ahora === null ? 'Temperatura final' : `Temperatura a los ${fmt(fin / 60, 1)} min`;
+  $('kT').textContent = fmt(th, 2) + ' °C'; $('kTf').textContent = fmt(f, 1) + ' °F';
+  $('kE').textContent = sg(e, 4) + ' V'; $('kEc').textContent = sg(th - THETA_R, 3) + ' °C respecto de la referencia';
+  $('kD').textContent = sg(dmax, 2) + ' °C'; $('kDt').textContent = `a los ${fmt(tm / 60, 1)} min`;
+  $('kF').textContent = fmt(fuera, 0) + ' s';
+  const ini = Math.max(0, res.t.length - 301); let lo = Infinity, hi = -Infinity, sat = 0;
+  for (let i = ini; i < res.t.length; i++) { lo = Math.min(lo, res.theta[i]); hi = Math.max(hi, res.theta[i]); }
+  for (let i = 0; i < res.t.length; i++) if ((res.u[i] >= U_MAX || res.u[i] <= U_MIN) && Math.abs(res.theta[i] - THETA_R) > BANDA_C) sat++;
+  const libre = !estado.eventos.some(ev => ev.inicio + ev.duracion > T_FIN - 300);
+  let c, t, n;
+  if (ahora !== null) { c = 'idle'; t = '▶ En reproducción'; n = 'Cortá la simulación para evaluar'; }
+  else if (!libre) { c = 'idle'; t = '… Sin tramo final libre'; n = 'Hay perturbaciones en los últimos 5 min'; }
+  else if (hi - lo > 0.05) { c = 'crit'; t = '✕ Oscilación sostenida'; n = `Amplitud de ${fmt(hi - lo, 2)} °C al final`; }
+  else if (Math.abs(res.theta[res.t.length - 1] - THETA_R) > BANDA_C) { c = 'warn'; t = '! Fuera de banda'; n = 'No recuperó la referencia'; }
+  else if (sat > 0) { c = 'warn'; t = '! Estable con saturación'; n = `${fmt(sat, 0)} s en el límite y fuera de banda`; }
+  else { c = 'good'; t = '✓ Estable'; n = 'Vuelve a la referencia'; }
+  $('kS').className = 'pill ' + c; $('kS').textContent = t; $('kSn').textContent = n;
+
+  const orden = [...estado.eventos].sort((a, b) => a.inicio - b.inicio);
+  $('tb').innerHTML = orden.length ? orden.map((ev, i) => {
+    const lim = i + 1 < orden.length ? orden.find(o => o.inicio > ev.inicio)?.inicio ?? T_FIN : T_FIN;
+    let d = 0;
+    const tope = Math.min(lim, res.t.length - 1), ini = Math.min(ev.inicio, res.t.length - 1), out = res.fo[tope] - res.fo[ini];
+    for (let k = ini; k <= tope; k++) { const x = res.theta[k] - THETA_R; if (Math.abs(x) > Math.abs(d)) d = x; }
+    const finEv = Math.min(res.t.length - 1, ev.inicio + ev.duracion - 1);
+    return `<tr><td>${TIPOS[ev.tipo].nombre}</td><td>${fmt(ev.inicio / 60, 1)}</td><td>${fmt(ev.duracion, 0)}</td><td>${sg(d, 3)}</td><td>${fmt(out, 0)}</td><td>${sg(res.e[finEv], 4)}</td></tr>`;
+  }).join('') : '<tr><td colspan="6" style="text-align:left">No hay perturbaciones activas.</td></tr>';
+}
+
+function actualizarHover() {
+  CHARTS.forEach(ch => {
+    const host = $(ch.id), line = host.querySelector('.cross'), tip = host.querySelector('.tip');
+    if (!line) return;
+    if (hover === null) { line.style.display = 'none'; tip.hidden = true; return; }
+    const W = Math.max(280, host.clientWidth), g = geom(ch, W), x = PX.l + hover / T_FIN * g.iw;
+    line.setAttribute('x1', x); line.setAttribute('x2', x); line.style.display = '';
+    if (ch.id !== hoverCh) { tip.hidden = true; return; }
+    const filas = ch.series().map(se => `${se.n}: ${fmt(se.d[hover], ch.dec)} ${ch.unit}`);
+    if (ch.id === 'c1') filas.push(`En temperatura: ${sg(res.theta[hover] - THETA_R, 3)} °C`);
+    tip.innerHTML = `${fmt(hover / 60, 2)} min<br>` + filas.join('<br>');
+    tip.hidden = false;
+    const izq = x > W * .6;
+    tip.style.left = izq ? '' : (x + 12) + 'px'; tip.style.right = izq ? (W - x + 12) + 'px' : '';
+  });
+}
+let hoverCh = null;
+CHARTS.forEach(ch => {
+  const host = $(ch.id);
+  host.addEventListener('pointermove', ev => {
+    const r = host.getBoundingClientRect(), W = Math.max(280, host.clientWidth), g = geom(ch, W);
+    const x = (ev.clientX - r.left) * W / r.width, lim = ahora === null ? res.t.length - 1 : Math.round(ahora);
+    if (x < PX.l || x > W - PX.r) { hover = null; hoverCh = null; actualizarHover(); return; }
+    hover = Math.max(0, Math.min(lim, Math.round((x - PX.l) / g.iw * T_FIN))); hoverCh = ch.id; actualizarHover();
+  });
+  host.addEventListener('pointerleave', () => { hover = null; hoverCh = null; actualizarHover(); });
+});
+
+function acotar(v, a, b) { return Math.min(b, Math.max(a, isFinite(v) ? v : a)); }
+['kp', 'ki', 'kd'].forEach(k => {
+  const set = v => { const el = $(k); estado[k] = acotar(+v, +el.min, +el.max); el.value = estado[k]; $(k + 'n').value = estado[k]; recalcular(); };
+  $(k).addEventListener('input', e => set(e.target.value));
+  $(k + 'n').addEventListener('change', e => set(e.target.value));
+});
+function sincronizar() { ['kp', 'ki', 'kd'].forEach(k => { $(k).value = estado[k]; $(k + 'n').value = estado[k]; }); $('base').value = estado.base; $('taua').value = estado.tauA; $('taus').value = estado.tauS; }
+document.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', () => { const [p, i, d] = b.dataset.p.split(',').map(Number); estado.kp = p; estado.ki = i; estado.kd = d; sincronizar(); recalcular(); }));
+[['base', 'base'], ['taua', 'tauA'], ['taus', 'tauS']].forEach(([id, k]) => $(id).addEventListener('change', e => { const el = $(id); estado[k] = acotar(+e.target.value, +el.min, +el.max); el.value = estado[k]; recalcular(); }));
+
+$('perts').innerHTML = Object.entries(TIPOS).map(([k, t]) => `
+  <div class="pert"><header><strong>${t.nombre}</strong><span class="tag">${t.tag}</span></header>
+  <div class="fields">
+    <label>Inicio (min)<input type="number" id="${k}_i" min="0" step="0.5" value="${t.ini}"></label>
+    <label>Duración (s)<input type="number" id="${k}_d" min="10" step="10" value="${t.dur}"></label>
+    <label>${t.unidad}<input type="number" id="${k}_m" min="${t.min}" max="${t.max}" step="${t.step}" value="${t.def}"></label>
+    <button data-inv="${k}">Invocar</button>
+  </div></div>`).join('');
+document.querySelectorAll('[data-inv]').forEach(b => b.addEventListener('click', () => {
+  const k = b.dataset.inv, t = TIPOS[k];
+  const inicio = ahora !== null ? Math.round(ahora) : Math.round(acotar(+$(k + '_i').value, 0, Infinity) * 60);
+  const duracion = Math.round(acotar(+$(k + '_d').value, 10, Infinity));
+  estado.eventos.push({ tipo: k, inicio, duracion, magnitud: acotar(+$(k + '_m').value, t.min, t.max) });
+  if (inicio + duracion + 300 > T_FIN) fijarDur(Math.ceil((inicio + duracion + 300) / 300) * 300, true);
+  lista(); recalcular();
+}));
+function lista() {
+  $('list').innerHTML = estado.eventos.length ? estado.eventos.map((ev, i) => `<div class="ev"><span>${TIPOS[ev.tipo].corto} · ${fmt(ev.inicio / 60, 1)} min · ${fmt(ev.duracion, 0)} s · ${magTxt(ev)}</span><button data-del="${i}" aria-label="Quitar ${TIPOS[ev.tipo].nombre}">Quitar</button></div>`).join('') : '<p class="note">Sin perturbaciones. Invocá una para ver la respuesta del lazo.</p>';
+  document.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => { estado.eventos.splice(+b.dataset.del, 1); lista(); recalcular(); }));
+}
+$('clear').addEventListener('click', () => { estado.eventos = []; lista(); recalcular(); });
+
+function nota() { $('invnote').textContent = ahora !== null ? 'Durante la reproducción, cada perturbación se invoca en el instante actual.' : 'Definí inicio, duración y magnitud. Podés invocar la misma perturbación varias veces.'; }
+function bucle(ts) {
+  if (!jugando) return;
+  ahora += Math.min(250, ts - ultimo) / 1000 * +$('speed').value; ultimo = ts;
+  if (ahora >= T_FIN) fijarDur(T_FIN + 900); else dibujar();
+  requestAnimationFrame(bucle);
+}
+function fijarDur(seg, sinDibujar) {
+  T_FIN = Math.max(60, Math.round(isFinite(seg) ? seg : 2700));
+  if (ahora !== null && ahora > T_FIN) ahora = T_FIN;
+  if (!sinDibujar) recalcular();
+}
+function parar() { jugando = false; $('play').textContent = 'Reproducir'; }
+$('play').addEventListener('click', () => {
+  if (jugando) { parar(); return; }
+  if (ahora === null) ahora = 0;
+  jugando = true; ultimo = performance.now(); $('play').textContent = 'Pausar'; $('stop').hidden = false; nota();
+  requestAnimationFrame(bucle);
+});
+$('stop').addEventListener('click', () => { const t = Math.ceil(ahora); parar(); ahora = null; $('stop').hidden = true; nota(); fijarDur(t); });
+
+sincronizar(); lista(); fijarDur(T_FIN);
+new ResizeObserver(() => dibujar()).observe($('c0'));
+</script>
+</body>
+</html>
