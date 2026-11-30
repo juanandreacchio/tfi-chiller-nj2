@@ -21,8 +21,8 @@ Los documentos de la entrega están en la carpeta [`entregables/`](entregables/)
 
 | Documento | Archivo |
 | --- | --- |
-| Trabajo Final Integrador | [`entregables/TFI - Control de Temperatura del Agua Helada - Andreacchio J.pdf`](<entregables/TFI - Control de Temperatura del Agua Helada - Andreacchio J.pdf>) |
-| Informe de factibilidad de Machine Learning | [`entregables/Informe ML - Factibilidad de Machine Learning - Andreacchio J.pdf`](<entregables/Informe ML - Factibilidad de Machine Learning - Andreacchio J.pdf>) |
+| Trabajo Final Integrador | [`entregables/K4521 - TFI - Andreacchio J - 2026-II.pdf`](<entregables/K4521 - TFI - Andreacchio J - 2026-II.pdf>) |
+| Informe de factibilidad de Machine Learning | [`entregables/K4521 - Informe Machine Learning - Andreacchio J - 2026-II.pdf`](<entregables/K4521 - Informe Machine Learning - Andreacchio J - 2026-II.pdf>) |
 | Link TFI + ReadMe | [`entregables/K4521 - Link TFI + ReadMe - Andreacchio J - 2026-II.pdf`](<entregables/K4521 - Link TFI + ReadMe - Andreacchio J - 2026-II.pdf>) |
 
 ## Contenido del repositorio
@@ -30,8 +30,8 @@ Los documentos de la entrega están en la carpeta [`entregables/`](entregables/)
 ```
 tfi-chiller-nj2/
 ├── entregables/              Documentos de la entrega en PDF
-│   ├── TFI - Control de Temperatura del Agua Helada - Andreacchio J.pdf
-│   ├── Informe ML - Factibilidad de Machine Learning - Andreacchio J.pdf
+│   ├── K4521 - TFI - Andreacchio J - 2026-II.pdf
+│   ├── K4521 - Informe Machine Learning - Andreacchio J - 2026-II.pdf
 │   └── K4521 - Link TFI + ReadMe - Andreacchio J - 2026-II.pdf
 ├── simulacion/
 │   └── simulacion_nj2.py     Simulación del lazo (línea de comandos)
