@@ -15,10 +15,24 @@ Simulación del lazo cerrado de temperatura del agua helada de un chiller Trane 
 - **Simulación en Python:** [`simulacion/simulacion_nj2.py`](simulacion/simulacion_nj2.py)
 - **Simulador interactivo:** [`simulador/index.html`](simulador/index.html)
 
+## Entregables
+
+Los documentos de la entrega están en la carpeta [`entregables/`](entregables/):
+
+| Documento | Archivo |
+| --- | --- |
+| Trabajo Final Integrador | [`entregables/TFI - Control de Temperatura del Agua Helada - Andreacchio J.pdf`](<entregables/TFI - Control de Temperatura del Agua Helada - Andreacchio J.pdf>) |
+| Informe de factibilidad de Machine Learning | [`entregables/Informe ML - Factibilidad de Machine Learning - Andreacchio J.pdf`](<entregables/Informe ML - Factibilidad de Machine Learning - Andreacchio J.pdf>) |
+| Link TFI + ReadMe | [`entregables/K4521 - Link TFI + ReadMe - Andreacchio J - 2026-II.pdf`](<entregables/K4521 - Link TFI + ReadMe - Andreacchio J - 2026-II.pdf>) |
+
 ## Contenido del repositorio
 
 ```
 tfi-chiller-nj2/
+├── entregables/              Documentos de la entrega en PDF
+│   ├── TFI - Control de Temperatura del Agua Helada - Andreacchio J.pdf
+│   ├── Informe ML - Factibilidad de Machine Learning - Andreacchio J.pdf
+│   └── K4521 - Link TFI + ReadMe - Andreacchio J - 2026-II.pdf
 ├── simulacion/
 │   └── simulacion_nj2.py     Simulación del lazo (línea de comandos)
 ├── simulador/
