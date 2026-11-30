@@ -10,6 +10,7 @@ Simulación del lazo cerrado de temperatura del agua helada de un chiller Trane 
 
 ## Link al código
 
+- **Simulador online (sin instalar nada):** https://juanandreacchio.github.io/tfi-chiller-nj2/
 - **Repositorio:** https://github.com/juanandreacchio/tfi-chiller-nj2
 - **Simulación en Python:** [`simulacion/simulacion_nj2.py`](simulacion/simulacion_nj2.py)
 - **Simulador interactivo:** [`simulador/index.html`](simulador/index.html)
@@ -26,6 +27,8 @@ tfi-chiller-nj2/
 │   ├── estado_sistema.png    Temperatura del agua en el tiempo
 │   ├── error.png             Señal de error en el tiempo
 │   └── resultados.csv        Señales de la simulación
+├── .github/workflows/
+│   └── pages.yml             Publica el simulador en GitHub Pages
 ├── requirements.txt          Dependencias de Python
 └── README.md
 ```
@@ -57,7 +60,7 @@ Sin Git: en la página del repositorio, **Code → Download ZIP**, y descomprimi
 
 ### 2. Simulador interactivo
 
-Abrir el archivo `simulador/index.html` con doble clic. No requiere instalación.
+Entrar a https://juanandreacchio.github.io/tfi-chiller-nj2/ desde cualquier navegador. También se puede abrir el archivo `simulador/index.html` con doble clic. En ambos casos no requiere instalación.
 
 - **Reproducir:** la simulación corre sin límite de tiempo, a velocidad real o acelerada (×10, ×60). **Cortar acá** la detiene y evalúa los resultados hasta ese instante.
 - **Ganancias del PID:** Kp, Ki y Kd se ajustan con los controles deslizantes. Los botones precargan sintonías de ejemplo (inicial, Kp excesivo, Ki excesivo, sin derivativa, solo P).
